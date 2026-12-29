@@ -1,0 +1,60 @@
+acceptance_requested {creditId:UUID, terminalRef:String, amount:{amountMinor:long, currency:enum}, deadline:Instant}
+accepted {providerRef:String}
+capture_hold {transferId:UUID, amount:{amountMinor:long, currency:enum}, beneficiaryAccount:String, key:String}
+config_stamp {snapshotVersion:String, bundleVersion:String, market:enum, routingRuleId:String, matchedLevel:String, routerPolicyVersion:int}
+destination_policy {product:String, ownerRef:String, acceptance:enum, settlementAccountRef:String}
+egyptian_iban {institutionId:{value:String}, iban:String}
+egyptian_ipa {institutionId:{value:String}, paymentAddress:String}
+escrow {creditId:UUID, amount:{amountMinor:long, currency:enum}, key:String}
+event AcceptanceAwaited {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, deadline:Instant}
+event AttemptAccepted {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, attemptId:UUID, providerCode:String, providerRef:String}
+event AttemptFailed {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, attemptId:UUID, providerCode:String, reason:String}
+event AttemptStarted {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, attemptId:UUID, sequence:int, routing:{id:UUID, providerCode:String, strategy:enum, matchedLevel:enum, policyVersion:int, rankedProviders:[String]}}
+event Blocked {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant}
+event CreditReceived {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, market:enum, method:String, provider:String, providerRef:String, amount:{amountMinor:long, currency:enum}}
+event Credited {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, amount:{amountMinor:long, currency:enum}, acceptedBy:String}
+event DisputeResolved {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, attemptId:UUID, providerCode:String, paid:boolean, evidence:String}
+event FundsReleased {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, amount:{amountMinor:long, currency:enum}}
+event FundsReserved {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, amount:{amountMinor:long, currency:enum}}
+event HoldCleared {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, reason:String}
+event IntentConfirmed {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, transferId:UUID}
+event IntentExpired {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant}
+event IntentPrepared {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, market:enum, amount:{amountMinor:long, currency:enum}}
+event InternalCreditRecorded {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, sourceTransferId:UUID, amount:{amountMinor:long, currency:enum}}
+event OutcomeDisputed {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, attemptId:UUID, providerCode:String}
+event OutcomeUnknown {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, attemptId:UUID, providerCode:String, reason:String}
+event ReturnProgressed {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, returnId:UUID, state:enum}
+event ReturnRequested {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, returnId:UUID, reason:String}
+event ReturnRetried {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, returnId:UUID, attempt:int}
+event Returned {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, returnId:UUID, mechanism:String, returnTransferId:UUID}
+event ScreeningStarted {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant}
+event SentToReview {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant}
+event StatusChecked {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant}
+event TransferCompleted {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, amount:{amountMinor:long, currency:enum}, attemptId:UUID}
+event TransferFailed {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, reason:String}
+event TransferReceived {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, paymentIntentId:UUID, market:enum, profile:enum, amount:{amountMinor:long, currency:enum}}
+event TransferRejected {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant, reason:String}
+event TransferValidated {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant}
+event Unmatched {eventId:UUID, aggregateId:UUID, aggregateVersion:long, occurredAt:Instant}
+failed {moneyMoved:boolean, reason:String}
+kenyan_mpesa_wallet {institutionId:{value:String}, phoneNumber:String}
+kenyan_paybill {institutionId:{value:String}, paybillNumber:String, accountReference:String}
+kenyan_till {institutionId:{value:String}, tillNumber:String}
+nigerian_bank_account {institutionId:{value:String}, accountNumber:String}
+post_credit {creditId:UUID, amount:{amountMinor:long, currency:enum}, accountRef:String, key:String}
+project {activity:{id:UUID, direction:String, market:enum, state:String, amount:{amountMinor:long, currency:enum}, version:long, updatedAt:Instant}}
+project_customer {snapshot:{paymentId:UUID, leg:String, customerAccountId:String, source:String, internalState:String, amount:{amountMinor:long, currency:enum}, market:enum, sourceVersion:long, createdAt:Instant, updatedAt:Instant}}
+record_internal_credit {notice:{sourceTransferId:UUID, destinationAccountRef:String, amount:{amountMinor:long, currency:enum}, market:enum, creditedAt:Instant}}
+refund {transferId:UUID, amount:{amountMinor:long, currency:enum}, account:String, key:String}
+release_hold {transferId:UUID, amount:{amountMinor:long, currency:enum}, sourceAccount:String, key:String}
+return_payout_changed {transferId:UUID, attemptId:UUID, amount:{amountMinor:long, currency:enum}, returnAccount:String, paid:boolean, refunded:boolean}
+return_payouts {all:[{transferId:UUID, state:enum}]}
+reverse_send_return {creditId:UUID, amount:{amountMinor:long, currency:enum}, key:String}
+reverse_write_off {transferId:UUID, amount:{amountMinor:long, currency:enum}, key:String}
+send_return {creditId:UUID, amount:{amountMinor:long, currency:enum}, key:String}
+settle {creditId:UUID, amount:{amountMinor:long, currency:enum}, merchantAccount:String, key:String}
+south_african_bank_account {institutionId:{value:String}, accountNumber:String, branchCode:String}
+south_african_shap_id {institutionId:{value:String}, shapId:String}
+succeeded {providerRef:String}
+unknown {reason:String}
+write_off {transferId:UUID, amount:{amountMinor:long, currency:enum}, key:String}

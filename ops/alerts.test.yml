@@ -1,0 +1,130 @@
+# docker run --rm --entrypoint promtool -v "$PWD/ops:/ops:ro" -w /ops prom/prometheus:v3.1.0 test rules alerts.test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - name: a quiet day
+    interval: 1m
+    input_series:
+      - {series: payments_outbox_oldest_seconds, values: "0x40"}
+      - {series: payments_ledger_mismatches, values: "0x40"}
+      - {series: 'payments_transfers_overdue{reason="failed_after_paid"}', values: "0x40"}
+      - {series: 'payments_outside_seconds_count{system="demo", outcome="succeeded"}', values: "0+10x40"}
+      - {series: 'payments_outside_seconds_count{system="demo", outcome="failed"}', values: "0+5x40"} # declined, which is an answer
+    alert_rule_test: &none
+      - {eval_time: 30m, alertname: LedgerPostingsLate, exp_alerts: []}
+      - {eval_time: 30m, alertname: LedgerDisagrees, exp_alerts: []}
+      - {eval_time: 30m, alertname: PaymentDisputed, exp_alerts: []}
+      - {eval_time: 30m, alertname: OutsideSystemFails, exp_alerts: []}
+      - {eval_time: 30m, alertname: NobodyIsCounting, exp_alerts: []}
+  - name: two schedulers count the same dispute
+    interval: 1m
+    input_series:
+      - {series: 'payments_transfers_overdue{reason="failed_after_paid", instance="a"}', values: "1x10"}
+      - {series: 'payments_transfers_overdue{reason="failed_after_paid", instance="b"}', values: "1x10"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: PaymentDisputed
+        exp_alerts:
+          - exp_labels: {severity: page, reason: failed_after_paid}
+            exp_annotations: {summary: "1 transfers whose provider contradicted itself: failed_after_paid"}
+  - name: a terminal is switched off
+    interval: 1m
+    input_series:
+      - {series: 'payments_outside_seconds_count{system="terminals", outcome="error"}', values: "0+5x60"}
+      - {series: 'payments_outside_seconds_count{system="terminals", outcome="ok"}', values: "0+5x60"}
+      - {series: payments_outbox_oldest_seconds, values: "0x60"}
+      - {series: payments_outbox_others_oldest_seconds, values: "0+60x60"}
+    alert_rule_test:
+      - {eval_time: 50m, alertname: OutsideSystemFails, exp_alerts: []}
+      - {eval_time: 50m, alertname: LedgerPostingsLate, exp_alerts: []}
+      - eval_time: 50m
+        alertname: TerminalsFail
+        exp_alerts:
+          - exp_labels: {severity: ticket}
+            exp_annotations: {summary: "Terminals fail for 50% of calls"}
+      - eval_time: 50m
+        alertname: CustomerViewLate
+        exp_alerts:
+          - exp_labels: {severity: ticket}
+            exp_annotations: {summary: "Messages for customers or terminals wait for 50m 0s"}
+  - name: a provider times out
+    interval: 1m
+    input_series:
+      - {series: 'payments_outside_seconds_count{system="demo", outcome="timeout"}', values: "0+5x40"}
+      - {series: 'payments_outside_seconds_count{system="demo", outcome="succeeded"}', values: "0+5x40"}
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: OutsideSystemFails
+        exp_alerts:
+          - exp_labels: {severity: page, system: demo}
+            exp_annotations: {summary: "demo fails for 50% of calls"}
+      - eval_time: 30m
+        alertname: NobodyIsCounting
+        exp_alerts:
+          - exp_labels: {severity: page}
+            exp_annotations: {summary: "No scheduler or worker reports its counts"}
+  - name: every comparison with the ledger fails, or never ends
+    interval: 1m
+    input_series:
+      - {series: 'payments_ledger_mismatches{instance="a"}', values: "NaN+0x60"}
+      - {series: 'payments_ledger_mismatches{instance="b"}', values: "NaN+0x60"}
+      - {series: payments_outbox_oldest_seconds, values: "0x60"}
+      - {series: 'payments_transfers_overdue{reason="stuck"}', values: "0x60"}
+      - {series: 'payments_jobs_behind_seconds{job="compare_with_ledger", instance="a"}', values: "7000+60x60"}
+      - {series: 'payments_jobs_behind_seconds{job="repair_customer_payments", instance="a"}', values: "300x60"}
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: NobodyIsCounting
+        exp_alerts:
+          - exp_labels: {severity: page}
+            exp_annotations: {summary: "No scheduler or worker reports its counts"}
+      - eval_time: 50m
+        alertname: JobIsBehind
+        exp_alerts:
+          - exp_labels: {severity: page, job: compare_with_ledger}
+            exp_annotations: {summary: "compare_with_ledger has not finished for 2h 46m 40s"}
+  - name: one of two schedulers could not count
+    interval: 1m
+    input_series:
+      - {series: 'payments_ledger_mismatches{instance="a"}', values: "NaN+0x60"}
+      - {series: 'payments_ledger_mismatches{instance="b"}', values: "0x60"}
+      - {series: payments_outbox_oldest_seconds, values: "0x60"}
+      - {series: 'payments_transfers_overdue{reason="stuck"}', values: "0x60"}
+    alert_rule_test:
+      - {eval_time: 50m, alertname: NobodyIsCounting, exp_alerts: []}
+  - name: credits and callbacks can no longer be counted while one waits, and a job has never finished
+    interval: 1m
+    input_series:
+      - {series: 'payments_credits_overdue{reason="blocked"}', values: "1 NaN+0x200"}
+      - {series: payments_callbacks_refused, values: "0x200"}
+      - {series: payments_ledger_mismatches, values: "0x200"}
+      - {series: payments_outbox_oldest_seconds, values: "0x200"}
+      - {series: 'payments_transfers_overdue{reason="stuck"}', values: "0x200"}
+      - {series: 'payments_jobs_behind_seconds{job="compare_with_ledger"}', values: "900x200"}
+      - {series: 'payments_jobs_behind_seconds{job="repair_customer_payments"}', values: "NaN+0x200"}
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: NobodyIsCounting
+        exp_alerts:
+          - exp_labels: {severity: page}
+            exp_annotations: {summary: "No scheduler or worker reports its counts"}
+      - eval_time: 3h
+        alertname: JobHasNeverFinished
+        exp_alerts:
+          - exp_labels: {severity: page, job: repair_customer_payments}
+            exp_annotations: {summary: "repair_customer_payments has never finished, or nobody can tell"}
+      - {eval_time: 30m, alertname: JobHasNeverFinished, exp_alerts: []}
+  - name: refused callbacks can no longer be counted
+    interval: 1m
+    input_series:
+      - {series: payments_callbacks_refused, values: "1 NaN+0x60"}
+      - {series: 'payments_credits_overdue{reason="blocked"}', values: "0x60"}
+      - {series: payments_ledger_mismatches, values: "0x60"}
+      - {series: payments_outbox_oldest_seconds, values: "0x60"}
+      - {series: 'payments_transfers_overdue{reason="stuck"}', values: "0x60"}
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: NobodyIsCounting
+        exp_alerts:
+          - exp_labels: {severity: page}
+            exp_annotations: {summary: "No scheduler or worker reports its counts"}

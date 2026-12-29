@@ -1,0 +1,83 @@
+# Prometheus alert rules. What to do about each is in docs/operations.md, under the same metric.
+# Every scheduler counts the same rows, so these take the maximum and not the sum.
+groups:
+  - name: payments
+    rules:
+      - alert: LedgerPostingsLate
+        expr: max(payments_outbox_oldest_seconds) > 300
+        for: 2m
+        labels: {severity: page}
+        annotations: {summary: "Postings have not reached the ledger for {{ $value | humanizeDuration }}"}
+      - alert: LedgerDisagrees
+        expr: max(payments_ledger_mismatches) > 0
+        for: 20m # one more comparison, because a late posting may explain it
+        labels: {severity: page}
+        annotations: {summary: "{{ $value }} payments do not agree with the ledger"}
+      - alert: PaymentDisputed
+        expr: max by (reason) (payments_transfers_overdue{reason=~"paid_after_failure|failed_after_paid"}) > 0
+        labels: {severity: page}
+        annotations: {summary: "{{ $value }} transfers whose provider contradicted itself: {{ $labels.reason }}"}
+      - alert: TransfersWaitForStaff
+        expr: max by (reason) (payments_transfers_overdue{reason!~"paid_after_failure|failed_after_paid"}) > 0
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "{{ $value }} transfers wait for a person: {{ $labels.reason }}"}
+      - alert: CreditsWaitForStaff
+        expr: max by (reason) (payments_credits_overdue) > 0
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "{{ $value }} credits wait for a person: {{ $labels.reason }}"}
+      - alert: CallbacksRefused
+        expr: max(payments_callbacks_refused) > 0
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "{{ $value }} provider messages could not be used"}
+      - alert: ProviderSlotsUsedUp
+        expr: sum(rate(payments_provider_refused_total[5m])) > 0
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "Provider calls find no free slot"}
+      - alert: OutsideSystemFails
+        expr: >
+          sum by (system) (rate(payments_outside_seconds_count{system!="terminals", outcome=~"error|timeout|unknown"}[5m]))
+          / sum by (system) (rate(payments_outside_seconds_count{system!="terminals"}[5m])) > 0.2
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "{{ $labels.system }} fails for {{ $value | humanizePercentage }} of calls"}
+      # No money is wrong when a terminal is away: the payer gets it back after the deadline.
+      - alert: TerminalsFail
+        expr: >
+          sum(rate(payments_outside_seconds_count{system="terminals", outcome=~"error|timeout"}[5m]))
+          / sum(rate(payments_outside_seconds_count{system="terminals"}[5m])) > 0.2
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "Terminals fail for {{ $value | humanizePercentage }} of calls"}
+      - alert: CustomerViewLate
+        expr: max(payments_outbox_others_oldest_seconds) > 1800
+        for: 5m
+        labels: {severity: ticket}
+        annotations: {summary: "Messages for customers or terminals wait for {{ $value | humanizeDuration }}"}
+      # A gauge that nobody reports is not zero. Without this, an outage of the schedulers looks like peace.
+      - alert: NobodyIsCounting
+        # A count that failed is NaN. The maximum is NaN only if all of them are, and NaN is not equal to itself.
+        expr: >
+          absent(payments_ledger_mismatches) or absent(payments_outbox_oldest_seconds) or absent(payments_transfers_overdue)
+          or max(payments_ledger_mismatches) != max(payments_ledger_mismatches)
+          or max(payments_outbox_oldest_seconds) != max(payments_outbox_oldest_seconds)
+          or max(payments_transfers_overdue) != max(payments_transfers_overdue)
+          or max(payments_credits_overdue) != max(payments_credits_overdue)
+          or max(payments_callbacks_refused) != max(payments_callbacks_refused)
+        for: 20m
+        labels: {severity: page}
+        annotations: {summary: "No scheduler or worker reports its counts"}
+      - alert: JobIsBehind
+        expr: min by (job) (payments_jobs_behind_seconds) > 7200
+        for: 5m
+        labels: {severity: page}
+        annotations: {summary: "{{ $labels.job }} has not finished for {{ $value | humanizeDuration }}"}
+      - alert: JobHasNeverFinished
+        # It has no position to measure from. A first run takes minutes, so this waits longer than a deployment.
+        expr: min by (job) (payments_jobs_behind_seconds) != min by (job) (payments_jobs_behind_seconds)
+        for: 1h
+        labels: {severity: page}
+        annotations: {summary: "{{ $labels.job }} has never finished, or nobody can tell"}
