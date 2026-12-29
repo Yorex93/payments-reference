@@ -20,7 +20,7 @@ jobs:
         with: {fetch-depth: 0} # for the previous tag
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: {distribution: temurin, java-version: 25}
-      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: ./gradlew build integrationTest -Prelease="${GITHUB_REF_NAME#v}"
       - run: docker build -t "$IMAGE:$GITHUB_REF_NAME" .
       - name: Start the image in every role
